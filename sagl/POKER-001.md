@@ -1,0 +1,12 @@
+# POKER-001 — SAGL engine v0.1
+Execution contract for Dots. Virtual chips only; offline simulation. All changes under sagl/. Preserve existing files. Python 3.11+ standard library, unittest, no external services. Work sequentially; commit each passing stage, record SHA, commands, actual results and blockers in runs/POKER-001/CHECKPOINT.md. No scope expansion without owner approval.
+## P1 — Core
+Implement immutable card representation, 52-card deck, seeded shuffle for replay, unique cards, hand evaluator (best five of seven, all ranks, wheel, ties). Unit tests for each category and kickers.
+## P2 — Betting engine
+Implement 2–6 seats, integer chips, fixed configurable blinds, rotating button, heads-up rules, preflop/flop/turn/river/showdown, check/call/fold/bet/raise-to/all-in; legal action bounds, minimum full raise and short all-in reopening rules, side pots, uncalled refunds, split pots and deterministic odd-chip rule. Reject invalid actions without mutation. Chip conservation and no duplicate cards. Tests for each edge case.
+## P3 — Protocol and evidence
+Versioned JSON player view with own cards only, public board, stacks, contributions, turn ID and legal actions; no hidden cards/deck/seed. Action validation, idempotency, append-only event journal, deterministic replay, pre-hand salted SHA256 deck commitment and post-hand restricted auditor reveal. Explicit timeout/disconnect events distinct from voluntary fold; deterministic fallback check if legal else fold; remove seat between hands, continue if >=2. Test isolation, replay and disconnect.
+## P4 — Offline integration
+Scripted/random legal-action bots only, no live LLMs, no chat or memory implementation. Run >=1000 seeded hands across 2–6 seats, check invariants every action, reproducibility, edge-case regressions. Document CLI and protocol. Leave extension points for later chat and agent-governed memory without implementing them.
+## P5 — Acceptance
+Run python -m unittest discover with documented working directory, record actual counts and failures. Inspect diff for unrelated changes and secrets. Write runs/POKER-001/FINAL.md with commit links, test results, limitations, reproduction instructions and pass/blocked status. Stop after P5. Never claim unrun tests passed. If GitHub inaccessible, preserve work locally if possible and report; no repeated blind writes. No real money, external accounts, deployments, or purchases.
