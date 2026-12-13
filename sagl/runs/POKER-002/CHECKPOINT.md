@@ -39,3 +39,12 @@ Implementation: [`fd64fd6c66dba40a8ccd5c851aff57057934cadf`](https://github.com/
 - Durable pre-action commitment, separate restricted deal inputs, ordered operation journal and versioned snapshot, committed together in SQLite. Restore verifies replay, receipts and digests rather than querying bots.
 - An actual child-process exit before commit left the nonfinal move pending, and an exit after commit left exactly one accepted move with the same receipt on retry. Tests also verified unchanged commitment, exact restored view and fingerprint, one settlement despite retry, start rollback, corruption rejection and no restricted deal in the player projection.
 - Trusted local writer only; no encryption or independent verifier. No blocking base-engine defect observed. Next: P5, full acceptance.
+
+## P5 — PASS
+
+Implementation: [`c02975c1998ab694dd74c46492bd1fcedc4a90df`](https://github.com/dzambaladev/aiagents/commit/c02975c1998ab694dd74c46492bd1fcedc4a90df).
+
+- Fresh clone: `cd sagl && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover`: 71 tests passed (0.753 s).
+- `PYTHONDONTWRITEBYTECODE=1 python3 -m poker002.acceptance --hands-per-session 100`: 1,000 completed sequential hands per mode, ten paired sessions, 9,610 committed operations per mode, zero divergence.
+- `PYTHONDONTWRITEBYTECODE=1 python3 -m poker002.acceptance --manual-demo`: literal JSON fold accepted; final stacks 19 and 21, duplicate receipt unchanged after reopen.
+- PASS. Scope diff clean. See [FINAL.md](FINAL.md). All four one-time schedules finished and disabled, no successor.
