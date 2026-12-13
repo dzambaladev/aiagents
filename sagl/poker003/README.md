@@ -10,12 +10,20 @@ python3 play_live.py --db /path/to/private/table.db --hands 5
 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover
 ```
 
-`--players` and `--stack` establish the table on creation. `--hands` is the
-number of hands settled in this invocation, including one left open from an
-earlier invocation. It is not a session-wide cap. Paste the addressed request
-to the corresponding participant and bring back their JSON reply. `quit`
-or EOF stops without a move. An operator can explicitly type `timeout` for
-a legal check or fold. No manual pilot was conducted for this acceptance.
+Use `--players` and `--stack` only to create the DB; passing either on
+resume is an error. `--hands` is the positive number of hands settled in this
+invocation, including one left open previously. It is not a session-wide cap:
+after one hand of a five-hand pilot is settled, resume with `--hands 4`.
+
+Paste one reply, then type `:end` by itself on a new line and press Enter.
+The same framing applies to `timeout` and `quit`. EOF/interrupt stops without
+committing an incomplete paste. `timeout` explicitly applies a legal check
+or fold. A malformed, ambiguous, stale or duplicated reply never times out
+automatically and leaves the same turn pending. Use just one JSON object;
+ordinary surrounding prose or one JSON fence is accepted. Do not include
+the operator's `:end` marker in the pasted reply. The reader drains a rejected
+oversized frame through its marker (8,192 characters, 64 lines); the gateway
+also limits the JSON object to 2,048 characters. No live pilot was conducted.
 
 ## Provenance
 

@@ -6,9 +6,11 @@ Put this file into sagl/ and run:
 
 import argparse
 import json
+import sys
 from pathlib import Path
 
 from poker002.storage import StorageError, StoredTable
+from poker003.input import END, ReplyError, current_reply, read_frame
 
 PROMPT = (
     "You are playing no-limit hold'em for virtual chips. Seat/participant: {name}. "
@@ -16,34 +18,6 @@ PROMPT = (
     'turn_id, request_id from the request, add "move" (one of legal_actions.moves). '
     'For bet or raise-to also add "to" (integer, total for this street).'
 )
-
-
-def extract_json(text: str) -> str:
-    """Return the outermost {...}; chats like to wrap replies in prose or fences."""
-    start, end = text.find("{"), text.rfind("}")
-    if start < 0 or end < start:
-        raise ValueError("no JSON object in reply")
-    return text[start:end + 1]
-
-
-def read_reply() -> str:
-    """Collect pasted lines until braces give valid JSON, or a command is typed."""
-    lines: list[str] = []
-    while True:
-        line = input("> " if not lines else "  ")
-        if line.strip() in ("timeout", "quit"):
-            return line.strip()
-        if not lines and "{" not in line:
-            continue  # skip prose and code fences around the JSON
-        if not line.strip():
-            return "\n".join(lines)  # blank line ends a broken paste
-        lines.append(line)
-        try:
-            candidate = extract_json("\n".join(lines))
-            json.loads(candidate)
-            return candidate
-        except ValueError:
-            continue
 
 
 def finish_hand(table: StoredTable) -> None:
@@ -79,34 +53,43 @@ def play(table: StoredTable, hands: int) -> None:
         binding = table.bind(seat, name)
         request = table.request(binding)
         print(f"\n----- send to {name} -----\n{PROMPT.format(name=name)}\n{request}\n-----")
-        print(f"paste {name}'s reply ('timeout' = check/fold, 'quit' = stop)")
-        reply = read_reply()
-        if reply == "quit":
+        print(f"Paste reply (or type timeout/quit), then {END} alone on a new line.", flush=True)
+        frame = read_frame(sys.stdin)
+        if frame.kind in {"quit", "eof"}:
+            print("Stopped. Resume with --db and --hands.")
             return
         try:
-            if reply == "timeout":
-                turn_id = json.loads(request)["turn_id"]
-                table.fallback(f"to-{table.trusted_sequence}", binding, turn_id)
+            decoded = json.loads(request)
+            if frame.kind == "overflow":
+                raise ReplyError("paste too large or too many lines")
+            if frame.kind == "timeout":
+                table.fallback(f"to-{table.trusted_sequence}", binding, decoded["turn_id"])
             else:
-                table.respond(binding, extract_json(reply))
-        except (ValueError, StorageError) as exc:  # rejected moves change nothing
-            print(f"REJECTED: {exc}. Ask {name} again.")
+                table.respond(binding, current_reply(frame.raw, decoded))
+        except ValueError as exc:
+            print(f"REJECTED: {exc}. No move applied; retry the current turn.")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--db", type=Path, required=True, help="keep it where players cannot read")
     parser.add_argument("--players", help="comma-separated names, needed for a new table")
-    parser.add_argument("--stack", type=int, default=200)
-    parser.add_argument("--hands", type=int, default=20)
+    parser.add_argument("--stack", type=int, help="starting stack; new table only (default 200)")
+    parser.add_argument("--hands", type=int, default=20, help="hands settled in this invocation, including a resumed hand")
     args = parser.parse_args()
+    if args.hands <= 0:
+        parser.error("--hands must be positive")
+    if args.stack is not None and args.stack <= 0:
+        parser.error("--stack must be positive")
     db = args.db.expanduser()
     try:
         if db.exists():
+            if args.players is not None or args.stack is not None:
+                parser.error("--players and --stack only apply when creating a table; omit them to resume")
             table = StoredTable.open(db)
         elif args.players:
             names = [n.strip() for n in args.players.split(",")]
-            table = StoredTable.create(db, "live", tuple((n, args.stack) for n in names))
+            table = StoredTable.create(db, "live", tuple((n, args.stack if args.stack is not None else 200) for n in names))
         else:
             parser.error("--players is required for a new table")
         with table:
