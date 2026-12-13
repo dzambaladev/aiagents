@@ -33,3 +33,26 @@ The starting CLI is Claude's supplied prototype, archived unmodified as
 P1 promoted it to `sagl/play_live.py`, retaining the POKER-002 gateway and
 SQLite game state. The legacy plaintext reply log was not carried into the
 operator entry point. P1 has no structured evidence journal.
+
+## Hand feedback and crash recovery
+
+Each new CLI DB gets a randomly generated, persisted session ID. Resume
+keeps it unchanged. Replies for a different session, even with the same
+roster and hand number, are rejected.
+
+After settlement the terminal displays one addressed JSON message at a time.
+Copy only that block to that recipient. After sending it, enter
+`ack <feedback_id>`, then `:end` on the next line. Do not acknowledge a
+message that you did not send. Quit or EOF leaves pending feedback queued;
+if displayed again, check the destination for that ID before sending.
+An acknowledgment is the operator's confirmation, not a verified receipt
+from the external chat. Manual external delivery is not exactly-once.
+
+The operator database (`<game.db>.operator.db`) stages the entire outbox before
+settlement, then marks it deliverable only after the game commits the payout.
+Recovery retries that same idempotent payout and never pays twice. Keep
+both DB files and their SQLite journals together. Active recipients get their
+own cards and result, the public board and stacks/payouts. At showdown the
+non-folded participants' cards are public in this simulator; in a fold finish
+no opponent's cards are shown. A folded player still gets their own cards.
+No player receives any deck, seed, salt or another folded player's cards.

@@ -35,13 +35,13 @@ class ManualCliTests(unittest.TestCase):
         literal = json.dumps({k: request[k] for k in keys} | {"move": "fold"})
         resumed = self.invoke(literal + "\n:end\n")
         self.assertEqual(resumed.returncode, 0, resumed.stderr)
-        self.assertIn("live-1 finished", resumed.stdout)
+        self.assertIn(f"{request['hand_id']} finished", resumed.stdout)
         with StoredTable.open(self.db) as saved:
             self.assertIsNone(saved.trusted_table.hand)
             self.assertEqual([s.stack for s in saved.trusted_table.seats], [19, 21])
             self.assertEqual(saved.trusted_sequence, 3)
             self.assertEqual(json.loads(saved.respond(actor, literal))["first_event"], 1)
-            saved.settle("pay-live-1", "live-1")
+            saved.settle("pay-" + request["hand_id"], request["hand_id"])
             self.assertEqual(saved.trusted_sequence, 3)
 
     def test_eof_stops_and_preserves_pending_request(self):
@@ -49,7 +49,7 @@ class ManualCliTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("Stopped", result.stdout)
         with StoredTable.open(self.db) as saved:
-            self.assertEqual(saved.trusted_table.hand_id, "live-1")
+            self.assertEqual(saved.trusted_table.hand_id, saved.trusted_table.session_id + "-1")
             self.assertEqual(saved.trusted_sequence, 1)
 
     def test_fenced_reply_does_not_leave_tail_for_next_turn(self):
@@ -81,3 +81,17 @@ class ManualCliTests(unittest.TestCase):
         with StoredTable.open(self.db) as saved:
             self.assertEqual(saved.trusted_sequence, 1)
             self.assertEqual(saved.trusted_table.hand.actor, 0)
+
+    def test_new_tables_do_not_accept_other_sessions_replies(self):
+        self.assertEqual(self.invoke("quit\n:end\n", "--players", "a,b").returncode, 0)
+        with StoredTable.open(self.db) as one:
+            req = json.loads(one.request(one.bind(0, "a")))
+            keys = ("version", "session_id", "hand_id", "turn_id", "request_id")
+            reply = json.dumps({k: req[k] for k in keys} | {"move": "fold"})
+        self.db = self.db.with_name("other.db")
+        second = self.invoke(reply + "\n:end\nquit\n:end\n", "--players", "a,b")
+        self.assertEqual(second.returncode, 0, second.stderr)
+        self.assertIn("stale or duplicate", second.stdout)
+        with StoredTable.open(self.db) as two:
+            self.assertNotEqual(two.trusted_table.session_id, req["session_id"])
+            self.assertEqual(two.trusted_sequence, 1)

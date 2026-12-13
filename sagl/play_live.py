@@ -7,9 +7,13 @@ Put this file into sagl/ and run:
 import argparse
 import json
 import sys
+import sqlite3
+from secrets import token_hex
 from pathlib import Path
 
 from poker002.storage import StorageError, StoredTable
+from poker002.gateway import encode
+from poker003.feedback import Outbox
 from poker003.input import END, ReplyError, current_reply, read_frame
 
 PROMPT = (
@@ -20,23 +24,28 @@ PROMPT = (
 )
 
 
-def finish_hand(table: StoredTable) -> None:
-    state = table.trusted_table
-    hand, hand_id = state.hand, state.hand_id
-    print(f"\n=== {hand_id} finished ===")
-    print("board:", " ".join(map(str, hand.board)) or "-")
-    if hand.street.value == "showdown":  # only hands that reached showdown are public
-        for seat, occupant in enumerate(state.seats):
-            if occupant and hand.seated[seat] and not hand.folded[seat]:
-                print(f"  {occupant.participant}: {' '.join(map(str, hand.hole_cards(seat)))}")
-    table.settle(f"pay-{hand_id}", hand_id)
-    stacks = {s.participant: s.stack for s in state.seats if s}
-    print("stacks:", stacks)
+def deliver_pending(outbox):
+    while item := outbox.next_pending():
+        name, feedback_id = item["recipient"]["participant"], item["feedback_id"]
+        print(f"\n----- feedback for {name} -----\n{encode(item)}\n-----")
+        print(f"After copying to {name}, type ack {feedback_id}, then {END}. "
+              f"To pause, type quit then {END}.", flush=True)
+        frame = read_frame(sys.stdin)
+        if frame.kind in {"quit", "eof"}:
+            print("Stopped with pending feedback; resume with the same database.")
+            return False
+        if frame.kind == "paste" and frame.raw.strip() == f"ack {feedback_id}":
+            outbox.acknowledge(item)
+        else:
+            print("REJECTED: expected acknowledgment for the displayed recipient.")
+    return True
 
 
-def play(table: StoredTable, hands: int) -> None:
-    played = 0
-    while played < hands:
+def play(table: StoredTable, outbox: Outbox, hands: int) -> None:
+    played = outbox.recover(table)
+    while True:
+        if not deliver_pending(outbox) or played >= hands:
+            return
         state = table.trusted_table
         if state.hand is None:
             if not state.can_start:
@@ -45,8 +54,10 @@ def play(table: StoredTable, hands: int) -> None:
             table.start(f"start-{table.trusted_sequence}")
             state = table.trusted_table
         if state.hand.complete:
-            finish_hand(table)
-            played += 1
+            hand_id = state.hand_id
+            outbox.stage(table)
+            played += outbox.recover(table)
+            print(f"\n=== {hand_id} finished ===")
             continue
         seat = state.hand.actor
         name = state.seats[seat].participant
@@ -89,14 +100,14 @@ def main() -> None:
             table = StoredTable.open(db)
         elif args.players:
             names = [n.strip() for n in args.players.split(",")]
-            table = StoredTable.create(db, "live", tuple((n, args.stack if args.stack is not None else 200) for n in names))
+            table = StoredTable.create(db, "live-" + token_hex(12), tuple((n, args.stack if args.stack is not None else 200) for n in names))
         else:
             parser.error("--players is required for a new table")
-        with table:
-            play(table, args.hands)
+        with table, Outbox(db, table.trusted_table.session_id) as outbox:
+            play(table, outbox, args.hands)
     except (KeyboardInterrupt, EOFError):
         print("\nStopped. Run the same command to resume.")
-    except (ValueError, StorageError, OSError) as exc:
+    except (ValueError, StorageError, OSError, sqlite3.Error) as exc:
         raise SystemExit(f"error: {exc}")
 
 
