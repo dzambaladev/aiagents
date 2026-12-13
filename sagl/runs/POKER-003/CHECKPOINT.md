@@ -30,3 +30,12 @@ Implementation: [`e5179e9341c5903f89db522a45d537fd7aa60926`](https://github.com/
 - Explicit recipient and stable feedback ID, public board and authorized showdown cards, individual result, payouts and balances. Folded opponents' cards are never sent. A second new CLI DB with the same roster rejected a prior table's reply unchanged.
 - Durable operator outbox is staged before the idempotent game payout, published only after it commits, and acknowledged per recipient. Tests reopened on both sides of payout, after a pending display, and across duplicate or mismatched acknowledgments; payouts stayed once-only.
 - Acknowledgment is operator-confirmed manual delivery, not verified remote receipt. No blocking base-engine defect observed. Next: P4.
+
+## P4 — PASS
+
+Implementation: [`4ccc86b507e6f50fe6b14db98ef1c70947ec0771`](https://github.com/dzambaladev/aiagents/commit/4ccc86b507e6f50fe6b14db98ef1c70947ec0771).
+
+- `cd sagl && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover`: 90 tests passed (1.778 s). `git diff --check` passed.
+- Owner-only local evidence logs exact request blocks and accepted-size normalized raw frames, validation, source/move, and timed phase events; parent links connect them to the turn or feedback. Operator feedback acknowledgment and its evidence commit together.
+- Tests cover correlation and exact content, before/after game-commit reconciliation, rejected data, timeout provenance, repeated feedback display, and private POSIX paths. No model call or real session data. Windows requires operator-managed ACLs.
+- Neutral virtual-stack prompt only. No blocking base-engine defect observed. Next: P5.
