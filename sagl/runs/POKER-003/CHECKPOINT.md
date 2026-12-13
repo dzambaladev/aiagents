@@ -12,3 +12,12 @@ Implementation: [`969850418fe37282fc996e3563a52433d8d732f5`](https://github.com/
 - `PYTHONDONTWRITEBYTECODE=1 python3 play_live.py --help` returned successfully. Actual CLI subprocess test used quit, reopen and literal JSON fold; balances 19/21, one move and one settlement, retries unchanged. EOF leaves a pending turn.
 - Preserved Claude's script unchanged. The active copy uses the existing gateway and SQLite engine; removed prototype plaintext logging from the active copy. Known input-framing issue remains P2 scope.
 - No blocking base-engine defect observed. Next: P2.
+
+## P2 — PASS
+
+Implementation: [`d1776e67111c5b2cadc4b9a5d9ddd1b034b6bfe8`](https://github.com/dzambaladev/aiagents/commit/d1776e67111c5b2cadc4b9a5d9ddd1b034b6bfe8).
+
+- `cd sagl && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover`: 80 tests passed (1.342 s). `git diff --check` passed.
+- Operator terminates each complete paste or command with `:end`. Bounded reader drains excess input through the marker, including fence and trailing prose; oversized, malformed, ambiguous, duplicate or stale input does not make a move.
+- CLI tests prove fenced-paste recovery, stale replay rejection, distinct explicit timeout, and unchanged pending turn after invalid input plus EOF. Reader tests cover size/line limits, non-finite numbers, duplicate keys and EOF without terminator.
+- Resume settles up to the invocation's `--hands`, including an active hand; explicit roster and stack flags are creation-only. No blocking base-engine defect observed. Next: P3.
