@@ -12,3 +12,12 @@ Implementation: [`0839e3b1fa840ac434bce5472150870c733d2f42`](https://github.com/
 - Checked fixed seat IDs, sequential hand IDs, carried stacks, chip accounting, once-only settlement, bust-outs, heads-up transition, invalid transitions and stopping below two funded seats.
 - Uses POKER-001's clockwise moving button at the transition to heads-up. Runtime only at P1; no lifecycle, gateway or disk persistence claimed.
 - No blocking base-engine defect observed. Next: P2, player lifecycle.
+
+## P2 — PASS
+
+Implementation: [`3dbae244a041099778de8438359236fae6012b1f`](https://github.com/dzambaladev/aiagents/commit/3dbae244a041099778de8438359236fae6012b1f).
+
+- Command: `cd sagl && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover`: 56 tests passed (0.218 s) on Python 3.12.16; `git diff --check` passed.
+- Join, cash-out and rebuy use explicit signed ledger entries; changes to occupancy are restricted to between settled hands. Old seat/hand/turn bindings and conflicting requests are rejected.
+- Disconnect uses the accepted engine's separate fallback reason and parks the seat's balance until its occupant reconnects between hands or explicitly cashes out. Timeout uses the existing deterministic fallback without parking. Tests include a delayed disconnect check, immediate fold, bust/rebuy, departure and rejoin.
+- No blocking base-engine defect observed. Next: P3, agent gateway.
