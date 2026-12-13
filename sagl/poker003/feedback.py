@@ -123,7 +123,7 @@ class Outbox:
             WHERE ready=1 AND acked=0 ORDER BY before_seq,seat LIMIT 1""").fetchone()
         return json.loads(row[0]) if row else None
 
-    def acknowledge(self, item):
+    def acknowledge(self, item, *, on_ack=None):
         dest = item["recipient"]
         if item["session_id"] != self.session_id:
             raise StorageError("feedback acknowledgment session mismatch")
@@ -134,3 +134,5 @@ class Outbox:
                 (item["feedback_id"], item["hand_id"], dest["seat"], dest["participant"], encode(item)))
             if cur.rowcount != 1:
                 raise StorageError("unknown feedback acknowledgment")
+            if on_ack is not None:
+                on_ack()

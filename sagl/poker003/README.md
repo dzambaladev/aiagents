@@ -56,3 +56,32 @@ own cards and result, the public board and stacks/payouts. At showdown the
 non-folded participants' cards are public in this simulator; in a fold finish
 no opponent's cards are shown. A folded player still gets their own cards.
 No player receives any deck, seed, salt or another folded player's cards.
+
+## Private evidence and operating limits
+
+Create a dedicated local folder outside all Git working trees. For example,
+on Linux/macOS run `mkdir -m 700 ~/sagl-private` and use
+`--db ~/sagl-private/pilot.db`. The CLI rejects shared permissions and
+nonregular or linked database paths on POSIX; new files are private.
+On Windows use a nonshared, nonsynced folder with an NTFS ACL restricted
+to your operator account; Python's POSIX mode checks do not verify those ACLs.
+Do not upload or share the DBs, SQLite side files, operator transcript,
+screenshots, or full session clipboard; neither SQLite database is encrypted.
+
+The operator DB's private `evidence_v1` table timestamps the exact outgoing
+instruction + request, raw normalized paste (including invalid text),
+validation, source of each move, timeout, quit/EOF, and feedback displays
+and operator acknowledgments. Parent rows retain correlation by request,
+and feedback has its own stable ID. Oversized pastes keep only a bounded
+prefix and a truncation indicator; input is Unicode with terminal newline
+normalization, not a byte forensics record. The prompt asks only for a legal
+move in virtual-chip hold'em pursuing the player's own stack, with no
+social or learning objective. Other seats do not see replies or logs.
+
+The operator DB commits an action intent before asking the game DB to apply
+it; recovery uses the same operation, then records validation. The game DB
+remains authoritative. Rejected input cannot become a fallback. A power or
+process loss before a complete frame is journaled can lose that paste;
+a recorded display means a block was prepared for display, not sent to a
+chat. One local operator/writer only. Always resume with both DBs that
+belong to the same session; do not restore only one from a backup.

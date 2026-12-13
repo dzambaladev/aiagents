@@ -95,3 +95,36 @@ class ManualCliTests(unittest.TestCase):
         with StoredTable.open(self.db) as two:
             self.assertNotEqual(two.trusted_table.session_id, req["session_id"])
             self.assertEqual(two.trusted_sequence, 1)
+
+    def test_private_journal_correlates_raw_prompt_timeout_and_feedback(self):
+        import sqlite3
+        invalid = "invalid\n"
+        result = self.invoke(invalid + ":end\ntimeout\n:end\nquit\n:end\n", "--players", "a,b")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        sidecar = str(self.db) + ".operator.db"
+        with sqlite3.connect(sidecar) as db:
+            rows = db.execute("SELECT seq,kind,hand_id,turn_id,request_id,parent,payload FROM evidence_v1").fetchall()
+        by_kind = {}
+        for seq, kind, hand, turn, req, parent, raw in rows:
+            by_kind.setdefault(kind, []).append((seq, hand, turn, req, parent, json.loads(raw)))
+        prompt = by_kind["request"][0][-1]["text"]
+        self.assertIn(prompt, result.stdout)
+        self.assertIn("your own virtual stack", prompt)
+        self.assertNotIn("cooperate", prompt)
+        self.assertEqual(by_kind["input"][0][-1]["raw"], invalid)
+        self.assertEqual(by_kind["validation"][0][-1]["result"], "rejected")
+        fallback = by_kind["validation"][1]
+        self.assertEqual(fallback[-1]["origin"], "operator_timeout")
+        self.assertEqual(fallback[-1]["move"], "fold")
+        self.assertEqual(fallback[-2], by_kind["input"][1][0])
+        self.assertEqual(fallback[1:4], by_kind["request"][1][1:4])
+        feedback = by_kind["feedback_display"][0][-1]["text"]
+        self.assertIn(feedback, result.stdout)
+        data = json.loads(feedback)
+        resume = self.invoke("ack " + data["feedback_id"] + "\n:end\nquit\n:end\n")
+        self.assertEqual(resume.returncode, 0, resume.stderr)
+        with sqlite3.connect(sidecar) as db:
+            evidence = db.execute("SELECT kind,feedback_id FROM evidence_v1 WHERE feedback_id=?",
+                                  (data["feedback_id"],)).fetchall()
+        self.assertEqual([row[0] for row in evidence],
+                         ["feedback_display", "quit", "feedback_display", "feedback_ack"])
