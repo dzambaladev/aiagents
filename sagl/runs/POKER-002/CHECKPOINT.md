@@ -21,3 +21,12 @@ Implementation: [`3dbae244a041099778de8438359236fae6012b1f`](https://github.com/
 - Join, cash-out and rebuy use explicit signed ledger entries; changes to occupancy are restricted to between settled hands. Old seat/hand/turn bindings and conflicting requests are rejected.
 - Disconnect uses the accepted engine's separate fallback reason and parks the seat's balance until its occupant reconnects between hands or explicitly cashes out. Timeout uses the existing deterministic fallback without parking. Tests include a delayed disconnect check, immediate fold, bust/rebuy, departure and rejoin.
 - No blocking base-engine defect observed. Next: P3, agent gateway.
+
+## P3 — PASS
+
+Implementation: [`97ee8cde2fb7f882f22c57b2e2f3d407bb216f93`](https://github.com/dzambaladev/aiagents/commit/97ee8cde2fb7f882f22c57b2e2f3d407bb216f93).
+
+- Command: `cd sagl && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover`: 62 tests passed (0.188 s) on Python 3.12.16.
+- Trusted per-hand seat binding, versioned JSON, stable session/hand/turn/request IDs, explicit player field allowlist and public action history. The player never supplies the binding.
+- Tests cover malformed, cross-seat, stale and conflicting submissions, identical retry, exact authorized views, sized action history, and separate operator fallbacks. Example in `poker002/README.md`. No model or network calls.
+- No blocking base-engine defect observed. Next: P4, transactional storage and restoration.
