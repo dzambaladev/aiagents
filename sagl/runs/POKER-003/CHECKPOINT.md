@@ -39,3 +39,12 @@ Implementation: [`4ccc86b507e6f50fe6b14db98ef1c70947ec0771`](https://github.com/
 - Owner-only local evidence logs exact request blocks and accepted-size normalized raw frames, validation, source/move, and timed phase events; parent links connect them to the turn or feedback. Operator feedback acknowledgment and its evidence commit together.
 - Tests cover correlation and exact content, before/after game-commit reconciliation, rejected data, timeout provenance, repeated feedback display, and private POSIX paths. No model call or real session data. Windows requires operator-managed ACLs.
 - Neutral virtual-stack prompt only. No blocking base-engine defect observed. Next: P5.
+
+## P5 — PASS
+
+Implementation: [`20b73471eec7dba49a2968f83da74e38a4d7913c`](https://github.com/dzambaladev/aiagents/commit/20b73471eec7dba49a2968f83da74e38a4d7913c).
+
+- Fresh clone: `cd sagl && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover`: 92 tests passed (2.304 s).
+- `PYTHONDONTWRITEBYTECODE=1 python3 -m poker003.acceptance`: five consecutive hands, four scripted participants, 64 accepted decisions, one explicit timeout, five settlements, 800 virtual chips throughout.
+- Two process interruptions with a resumed pending turn and an identical pending feedback retry; 20 distinct acknowledgments, no duplicate game effects. Malformed and stale pastes rejected without advancing, fenced response accepted.
+- See [FINAL.md](FINAL.md) for commands, evidence and limits. No live pilot. All four one-shot schedules finished and disabled.
