@@ -30,3 +30,12 @@ Implementation: [`97ee8cde2fb7f882f22c57b2e2f3d407bb216f93`](https://github.com/
 - Trusted per-hand seat binding, versioned JSON, stable session/hand/turn/request IDs, explicit player field allowlist and public action history. The player never supplies the binding.
 - Tests cover malformed, cross-seat, stale and conflicting submissions, identical retry, exact authorized views, sized action history, and separate operator fallbacks. Example in `poker002/README.md`. No model or network calls.
 - No blocking base-engine defect observed. Next: P4, transactional storage and restoration.
+
+## P4 — PASS
+
+Implementation: [`fd64fd6c66dba40a8ccd5c851aff57057934cadf`](https://github.com/dzambaladev/aiagents/commit/fd64fd6c66dba40a8ccd5c851aff57057934cadf).
+
+- Command: `cd sagl && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover`: 69 tests passed (0.335 s) on Python 3.12.16. `git diff --check` passed.
+- Durable pre-action commitment, separate restricted deal inputs, ordered operation journal and versioned snapshot, committed together in SQLite. Restore verifies replay, receipts and digests rather than querying bots.
+- An actual child-process exit before commit left the nonfinal move pending, and an exit after commit left exactly one accepted move with the same receipt on retry. Tests also verified unchanged commitment, exact restored view and fingerprint, one settlement despite retry, start rollback, corruption rejection and no restricted deal in the player projection.
+- Trusted local writer only; no encryption or independent verifier. No blocking base-engine defect observed. Next: P5, full acceptance.
