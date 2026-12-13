@@ -21,3 +21,12 @@ Implementation: [`d1776e67111c5b2cadc4b9a5d9ddd1b034b6bfe8`](https://github.com/
 - Operator terminates each complete paste or command with `:end`. Bounded reader drains excess input through the marker, including fence and trailing prose; oversized, malformed, ambiguous, duplicate or stale input does not make a move.
 - CLI tests prove fenced-paste recovery, stale replay rejection, distinct explicit timeout, and unchanged pending turn after invalid input plus EOF. Reader tests cover size/line limits, non-finite numbers, duplicate keys and EOF without terminator.
 - Resume settles up to the invocation's `--hands`, including an active hand; explicit roster and stack flags are creation-only. No blocking base-engine defect observed. Next: P3.
+
+## P3 — PASS
+
+Implementation: [`e5179e9341c5903f89db522a45d537fd7aa60926`](https://github.com/dzambaladev/aiagents/commit/e5179e9341c5903f89db522a45d537fd7aa60926).
+
+- `cd sagl && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover`: 86 tests passed (1.538 s). `git diff --check` passed.
+- Explicit recipient and stable feedback ID, public board and authorized showdown cards, individual result, payouts and balances. Folded opponents' cards are never sent. A second new CLI DB with the same roster rejected a prior table's reply unchanged.
+- Durable operator outbox is staged before the idempotent game payout, published only after it commits, and acknowledged per recipient. Tests reopened on both sides of payout, after a pending display, and across duplicate or mismatched acknowledgments; payouts stayed once-only.
+- Acknowledgment is operator-confirmed manual delivery, not verified remote receipt. No blocking base-engine defect observed. Next: P4.
