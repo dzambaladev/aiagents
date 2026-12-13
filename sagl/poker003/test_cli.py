@@ -128,3 +128,17 @@ class ManualCliTests(unittest.TestCase):
                                   (data["feedback_id"],)).fetchall()
         self.assertEqual([row[0] for row in evidence],
                          ["feedback_display", "quit", "feedback_display", "feedback_ack"])
+
+    def test_feedback_only_does_not_deal_another_hand(self):
+        r = self.invoke("timeout\n:end\nquit\n:end\n", "--players", "a,b")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        with StoredTable.open(self.db) as s:
+            seq = s.trusted_sequence
+            hand = s.trusted_table.session_id + "-1"
+        ack = "".join(f"ack {hand}:feedback:{i}\n:end\n" for i in range(2))
+        only = self.invoke(ack, "--feedback-only")
+        self.assertEqual(only.returncode, 0, only.stderr)
+        self.assertNotIn("send to", only.stdout)
+        with StoredTable.open(self.db) as s:
+            self.assertEqual(s.trusted_sequence, seq)
+            self.assertIsNone(s.trusted_table.hand)

@@ -118,6 +118,8 @@ def main() -> None:
     parser.add_argument("--players", help="comma-separated names, needed for a new table")
     parser.add_argument("--stack", type=int, help="starting stack; new table only (default 200)")
     parser.add_argument("--hands", type=int, default=20, help="hands settled in this invocation, including a resumed hand")
+    parser.add_argument("--feedback-only", action="store_true",
+                        help="resume pending feedback without starting a hand")
     args = parser.parse_args()
     if args.hands <= 0:
         parser.error("--hands must be positive")
@@ -129,13 +131,24 @@ def main() -> None:
             if args.players is not None or args.stack is not None:
                 parser.error("--players and --stack only apply when creating a table; omit them to resume")
             table = StoredTable.open(db)
+        elif args.feedback_only:
+            parser.error("--feedback-only requires an existing table")
         elif args.players:
             names = [n.strip() for n in args.players.split(",")]
             table = StoredTable.create(db, "live-" + token_hex(12), tuple((n, args.stack if args.stack is not None else 200) for n in names))
         else:
             parser.error("--players is required for a new table")
         with table, Outbox(db, table.trusted_table.session_id) as outbox:
-            play(table, outbox, args.hands)
+            if args.feedback_only:
+                evidence = Evidence(outbox)
+                evidence.recover(table)
+                outbox.recover(table)
+                if table.trusted_table.hand is not None and table.trusted_table.hand.complete:
+                    outbox.stage(table)
+                    outbox.recover(table)
+                deliver_pending(outbox, evidence)
+            else:
+                play(table, outbox, args.hands)
     except (KeyboardInterrupt, EOFError):
         print("\nStopped. Resume with --db and --hands only.")
     except (ValueError, StorageError, OSError, sqlite3.Error) as exc:

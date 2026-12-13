@@ -85,3 +85,34 @@ process loss before a complete frame is journaled can lose that paste;
 a recorded display means a block was prepared for display, not sent to a
 chat. One local operator/writer only. Always resume with both DBs that
 belong to the same session; do not restore only one from a backup.
+
+## Five-hand operator checklist (only after owner approval)
+
+1. Rehearse offline first: from `sagl/`, run
+   `PYTHONDONTWRITEBYTECODE=1 python3 -m poker003.acceptance`. It runs the real CLI
+   against four scripted participants and prints counts, not transcripts.
+2. If separately approved, open four independent native chats and label
+   them by their fixed seat names. Do not use a group chat, automated relay
+   or API. Start a new private DB with four names, `--stack 200 --hands 5`.
+3. Copy only the block addressed to that seat into its chat. Paste only that
+   chat's reply back at the CLI prompt, then type `:end`. A rejection leaves
+   the same decision pending. Ask again with the current request; use
+   `timeout` plus `:end` only as a deliberate operator decision to check/fold.
+4. Copy each result to its one named chat. Confirm only after copying with
+   `ack <feedback_id>` plus `:end`. If it was already sent before an interruption,
+   verify the identical ID in that chat before acknowledging; do not
+   duplicate it. Never copy private logs or other seats' requests.
+5. Stop at any prompt with `quit` then `:end`, or Ctrl+C. On resume run
+   feedback-only first to finish any pending settlement and acknowledgments
+   without starting a new hand. Then count ready outbox batches privately:
+   `SELECT count(*) FROM batches WHERE ready=1;` in the operator DB using
+   SQLite. Subtract this count from five and only if positive run
+   `--db SAME_PATH --hands REMAINING`, omitting the creation flags.
+   At five ready batches, stop; do not start a sixth hand.
+
+```sh
+python3 play_live.py --db ~/sagl-private/pilot.db --feedback-only
+```
+
+The feedback-only mode reconciles pending committed work and shows feedback
+but never starts a new hand or requests another decision.
