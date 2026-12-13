@@ -55,7 +55,7 @@ remote `main` still points to `3fc8955cb27ce7cee3125668b5d87ea2712bd3cb`.
   every transition. No divergence in per-hand checkpoints, ending states,
   receipts or journal fingerprints.
 - Restore mode: 30 injected interruptions before committing the first
-  nonfinal response, with pending input unchanged after reopen; 30
+  response of selected hands, with pending input unchanged after reopen; 30
   post-commit restarts and identical duplicate-response checks; 40
   between-hand restarts and identical duplicate-settlement checks. P4
   unit tests separately forced actual process exits before and after
