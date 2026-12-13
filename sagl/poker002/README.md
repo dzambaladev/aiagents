@@ -71,3 +71,23 @@ database. This prototype replays the full journal from the start; it does not
 compact it or claim an independent engine verifier. Durability relies on
 SQLite and the local filesystem honoring commit/sync. Seed and salt overrides
 are deterministic fixture hooks, not defaults for ordinary play.
+
+## Reproduce acceptance
+
+From a checkout of the tested commit, run from `sagl/`:
+
+```sh
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover
+PYTHONDONTWRITEBYTECODE=1 python3 -m poker002.acceptance --hands-per-session 100
+PYTHONDONTWRITEBYTECODE=1 python3 -m poker002.acceptance --manual-demo
+```
+
+The acceptance CLI compares a continuously open DB with a restarted DB for
+each of five table sizes and two seeds. A session carries player balances
+between hands. The scripted policy buys back in for 40 virtual chips only
+at zero balance, and deliberately exercises seats leaving/rejoining, offline
+fallback, and reconnect. The CLI verifies card/chip invariants, per-hand
+state/journal equality, interrupted transaction recovery and identical retry
+receipts. SQLite files go to a temporary directory, not the repository.
+The two modes use the same deals and bot choices; matching runs are a
+reproducibility check, not independent trials or evidence of agent learning.
