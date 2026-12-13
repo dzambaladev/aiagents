@@ -35,3 +35,39 @@ when legal and folds otherwise. Disconnect also uses the base engine's fallback
 but carries a distinct reason and reserves the seat until between-hand
 reconnect or explicit leave. The gateway is not an authentication boundary
 against arbitrary code running in the trusted Python process.
+
+## Durable local sessions (v1)
+
+`StoredTable.create(path, session_id, players, ...)` creates a new local SQLite
+file. `StoredTable.open(path)` restores the committed position. Both are
+context managers. Do not mix direct mutations of `Table` with this wrapper.
+
+Use the wrapper's `start(operation_id)`, lifecycle methods, `disconnect`,
+`fallback`, and `settle(operation_id, hand_id)`. Use its `bind`, `request`,
+`view` and `respond` for the same gateway JSON; responses, including retries,
+must be paired with the original operator-issued binding. Use a distinct
+operator operation ID for every new transition and reuse it only for a retry
+with exactly the same input. A committed response or settlement can be retried
+even after settlement; it returns the original receipt without another effect.
+Wrong responses do not become decisions. Do not export rejected raw messages
+as public actions. Between hands, a disconnected player's reserved stack is
+parked until reconnect or cash-out and remains included in the ledger.
+
+Start atomically commits the commitment, restricted deal, and snapshot
+before returning or producing the first request. The versioned audit-only
+deal table contains the deck and salt; general journal events do not contain
+these values. Recovery checks the SQLite database, replays authorized
+committed commands in order through POKER-001, verifies commitments, receipts,
+event digests and the snapshot, and does not request agent responses again.
+This handles an unfinished hand even though the POKER-001 public audit helper
+deliberately only reveals completed hands.
+
+Use one trusted writer and protect the **whole DB and its journal files** with
+local access controls. Table separation is not encryption, SQL authorization,
+or an isolation boundary for untrusted code. Do not hand the DB, digest chain,
+operator bindings or in-process objects to players. Digests detect inconsistent
+or accidental edits, not a privileged replacement or rollback of a coherent
+database. This prototype replays the full journal from the start; it does not
+compact it or claim an independent engine verifier. Durability relies on
+SQLite and the local filesystem honoring commit/sync. Seed and salt overrides
+are deterministic fixture hooks, not defaults for ordinary play.
