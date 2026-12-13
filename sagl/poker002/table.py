@@ -30,6 +30,7 @@ def positive(value):
 class Seat:
     participant: str
     stack: int
+    connected: bool = True
 
 
 @dataclass(frozen=True)
@@ -99,7 +100,7 @@ class Table:
 
     @property
     def can_start(self):
-        return self._protocol is None and sum(bool(s and s.stack) for s in self._seats) >= 2
+        return self._protocol is None and sum(bool(s and s.connected and s.stack) for s in self._seats) >= 2
 
     def _active(self):
         if self._protocol is None:
@@ -109,7 +110,7 @@ class Table:
     def start(self, *, seed=None, deck=None, salt=None):
         if not self.can_start:
             raise TableError("active hand or fewer than two funded seats")
-        stacks = tuple(s.stack if s else 0 for s in self._seats)
+        stacks = tuple(s.stack if s and s.connected else 0 for s in self._seats)
         button = (self._first_button if stacks[self._first_button] else
                   rotate_button(self._first_button, stacks)) if self._previous_button is None else (
                   rotate_button(self._previous_button, stacks))
@@ -128,13 +129,87 @@ class Table:
         self.assert_invariants()
         return receipt
 
+    def _between(self):
+        if self._protocol is not None:
+            raise TableError("allowed only between settled hands")
+
+    def _seat(self, seat):
+        if type(seat) is not int or not 0 <= seat < len(self._seats):
+            raise TableError("invalid seat")
+        return self._seats[seat]
+
+    def _occupant(self, seat, participant):
+        existing = self._seat(seat)
+        if existing is None or existing.participant != identifier(participant):
+            raise TableError("stale participant/seat binding")
+        return existing
+
+    def join(self, seat, participant, chips):
+        self._between()
+        identifier(participant)
+        positive(chips)
+        if self._seat(seat) is not None or any(s and s.participant == participant for s in self._seats):
+            raise TableError("occupied seat or participant already seated")
+        self._seats[seat] = Seat(participant, chips)
+        self._ledger.append(LedgerEntry("buy_in", seat, participant, chips))
+        self.assert_invariants()
+
+    def leave(self, seat, participant):
+        self._between()
+        occupant = self._occupant(seat, participant)
+        self._seats[seat] = None
+        self._ledger.append(LedgerEntry("cash_out", seat, participant, -occupant.stack))
+        self.assert_invariants()
+        return occupant.stack
+
+    def rebuy(self, seat, participant, chips):
+        self._between()
+        occupant = self._occupant(seat, participant)
+        positive(chips)
+        self._seats[seat] = replace(occupant, stack=occupant.stack + chips)
+        self._ledger.append(LedgerEntry("rebuy", seat, participant, chips))
+        self.assert_invariants()
+
+    def reconnect(self, seat, participant):
+        """The same occupant returns between settled hands; no action is replayed.
+
+        Disconnect reserves the slot and parks its balance in later hands
+        until reconnect or explicit cash-out. Timeout alone does not park it.
+        """
+        self._between()
+        occupant = self._occupant(seat, participant)
+        if occupant.connected:
+            raise TableError("seat already connected")
+        self._seats[seat] = replace(occupant, connected=True)
+        self.assert_invariants()
+
+    def _matching_hand(self, seat, participant, hand_id):
+        occupant = self._occupant(seat, participant)
+        protocol = self._active()
+        if hand_id != self.hand_id:
+            raise TableError("stale hand ID")
+        return occupant, protocol
+
+    def disconnect(self, seat, participant, hand_id, request_id):
+        occupant, protocol = self._matching_hand(seat, participant, hand_id)
+        receipt = protocol.disconnect(seat, request_id)
+        self._seats[seat] = replace(occupant, connected=False)
+        self.assert_invariants()
+        return receipt
+
+    def timeout(self, seat, participant, hand_id, turn_id, request_id):
+        _, protocol = self._matching_hand(seat, participant, hand_id)
+        receipt = protocol.timeout(seat, turn_id, request_id)
+        self.assert_invariants()
+        return receipt
+
     def settle(self, hand_id):
         if hand_id != self.hand_id or self._protocol is None or not self.hand.complete:
             raise TableError("no completed matching hand to settle")
         result = self.hand.settlement
         for seat, stack in enumerate(self.hand.stacks):
             occupant = self._seats[seat]
-            if occupant is not None:
+            if self.hand.seated[seat] and occupant is not None:
                 self._seats[seat] = replace(occupant, stack=stack)
         self._previous_button = self.hand.button
         self._protocol = self._permit = None
@@ -149,7 +224,8 @@ class Table:
         if self.hand is not None:
             self.hand.assert_invariants()
             live = sum(self.hand.stacks) + sum(self.hand.contributions)
-            if live != booked:
+            parked = sum(s.stack for i, s in enumerate(self._seats) if s and not self.hand.seated[i])
+            if live + parked != booked:
                 raise AssertionError("hand and between-hand balances differ")
         if sum(entry.chips for entry in self._ledger) != booked:
             raise AssertionError("table ledger does not reconcile")
